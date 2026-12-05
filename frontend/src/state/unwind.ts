@@ -72,7 +72,8 @@ export const initialData: Data = {
   reasons: [],
   support: '',
   firstNote: '',
-  context: ['Breakup, 12 days ago', 'Nights are hardest', 'Not sleeping'],
+  // Filled by the person on "What I heard" (no invented defaults).
+  context: [],
   friends: [],
   helps: ['Walks'],
   healthSource: 'phone',

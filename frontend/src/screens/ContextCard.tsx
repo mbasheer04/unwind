@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Chips, Screen, Spacer, TopBar } from '@/components/unwind/Screen';
 import { T } from '@/components/unwind/Text';
 import { Btn, Card, Chip, Field, NavIcon, Sheet, TextBtn } from '@/components/unwind/ui';
+import { F } from '@/constants/unwind';
 import { HELPS } from '@/data';
 import { useStore } from '@/state/unwind';
 
@@ -11,6 +12,7 @@ type Editing = { kind: 'context' | 'friend'; index: number | null } | null;
 
 /** 4 What I heard */
 export function ContextCard() {
+  const firstNote = useStore((s) => s.firstNote);
   const context = useStore((s) => s.context);
   const friends = useStore((s) => s.friends);
   const helps = useStore((s) => s.helps);
@@ -59,8 +61,16 @@ export function ContextCard() {
       <T v="xl" style={{ marginTop: 16 }}>Here’s what I heard</T>
       <T v="sub" style={{ marginTop: 8 }}>Tap anything to change it. Gaps are fine, we’ll fill them in as we go.</T>
 
-      <Card style={{ marginTop: 24 }}>
+      {firstNote.trim() ? (
+        <Card style={{ marginTop: 24 }}>
+          <T v="label">You said</T>
+          <T v="main" style={{ marginTop: 6, fontFamily: F.serifItalic, fontSize: 16, lineHeight: 22 }}>“{firstNote}”</T>
+        </Card>
+      ) : null}
+
+      <Card style={{ marginTop: firstNote.trim() ? 12 : 24 }}>
         <T v="label">What’s going on</T>
+        {context.length === 0 ? <T v="main" style={{ marginTop: 4, fontSize: 13 }}>Add a few words in your own terms.</T> : null}
         <View style={{ marginTop: 10 }}>
           <Chips>
             {context.map((c, i) => (

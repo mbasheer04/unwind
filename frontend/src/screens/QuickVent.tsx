@@ -8,7 +8,9 @@ import { Screen, Spacer, TopBar } from '@/components/unwind/Screen';
 import { T } from '@/components/unwind/Text';
 import { Btn, NavIcon, TextBtn } from '@/components/unwind/ui';
 import { C, F } from '@/constants/unwind';
+import type { Plan } from '@/api/types';
 import { back, swap } from '@/lib/nav';
+import { ACTIVITY_ROUTE, planFromVoice } from '@/lib/plan';
 import { fmtClock, useRecorder } from '@/services/useRecorder';
 import { useStore, useToast } from '@/state/unwind';
 
@@ -22,6 +24,9 @@ export function QuickVent() {
   const patch = useStore((s) => s.patch);
   const toast = useToast((s) => s.show);
   const [done, setDone] = useState(false);
+  const [heard, setHeard] = useState('');
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [thinking, setThinking] = useState(false);
   const { start } = rec;
 
   useEffect(() => {
@@ -32,7 +37,19 @@ export function QuickVent() {
     const r = await rec.stop();
     if (!r) return; // transcription failed: stay here, the error + "Try again" show
     patch({ lastVent: r.transcript, debriefSecond: fromDebrief ? r.transcript : '' });
+    setHeard(r.transcript);
+    setPlan(null);
     setDone(true);
+    if (!r.transcript.trim()) return;
+    setThinking(true);
+    try {
+      setPlan(await planFromVoice(r.transcript));
+    } catch (e) {
+      // Engine unreachable: show their own words back rather than inventing a summary.
+      console.warn('[QuickVent] /plan failed:', e);
+    } finally {
+      setThinking(false);
+    }
   };
 
   const keepListening = async () => {
@@ -108,13 +125,27 @@ export function QuickVent() {
       ) : (
         <FadeUp style={{ flex: 1 }}>
           <T v="label" color={C.lilac2} style={{ marginTop: 40 }}>That took courage. What I heard:</T>
-          <Text style={{ marginTop: 10, fontFamily: F.serifRegular, fontSize: 26, lineHeight: 34, color: C.white }}>
-            Checking their stories made it worse, and you’re being hard on yourself for it. That’s very human.
-          </Text>
+          {heard.trim() ? (
+            <Text style={{ marginTop: 10, fontFamily: F.serifItalic, fontSize: 17, lineHeight: 24, color: C.lilac2 }}>“{heard}”</Text>
+          ) : (
+            <Text style={{ marginTop: 10, fontFamily: F.sansMd, fontSize: 15, color: C.lilac2 }}>I didn’t catch any words that time.</Text>
+          )}
+          {thinking ? (
+            <Text style={{ marginTop: 16, fontFamily: F.sansMd, fontSize: 15, color: C.lilac2 }}>Thinking about what you said…</Text>
+          ) : plan ? (
+            <FadeUp k={plan.id}>
+              <Text style={{ marginTop: 16, fontFamily: F.serifRegular, fontSize: 24, lineHeight: 32, color: C.white }}>{plan.message}</Text>
+            </FadeUp>
+          ) : null}
           <T v="label" color={C.lilac2} style={{ marginTop: 28 }}>What now?</T>
           <View style={{ gap: 8, marginTop: 10 }}>
             {fromDebrief ? <Btn variant="white" onPress={() => back('/debrief')}>Back to the debrief</Btn> : null}
-            <Btn variant={fromDebrief ? 'glass' : 'white'} onPress={burn}>Burn it, gone for good</Btn>
+            {plan && !fromDebrief ? (
+              <Btn variant="white" to={ACTIVITY_ROUTE[plan.activity].to} params={ACTIVITY_ROUTE[plan.activity].params}>
+                {`Try this: ${ACTIVITY_ROUTE[plan.activity].label}`}
+              </Btn>
+            ) : null}
+            <Btn variant={fromDebrief || plan ? 'glass' : 'white'} onPress={burn}>Burn it, gone for good</Btn>
             <Btn variant="glass" onPress={keepFeeling}>Keep the feeling, lose the words</Btn>
             <Btn variant="glass" to="/affirm" params={{ mode: 'words' }}>Give me some words</Btn>
           </View>

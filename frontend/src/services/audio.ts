@@ -51,7 +51,12 @@ export const realAudio: AudioService = {
     if (!granted) throw new Error('Microphone permission denied');
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
 
-    const recorder = new AudioModule.AudioRecorder(platformOptions(OPTIONS));
+    // Native exposes AudioRecorder; web exposes AudioRecorderWeb (same API). expo-audio's own hook does the same split.
+    const Recorder: typeof AudioModule.AudioRecorder =
+      Platform.OS === 'web'
+        ? (AudioModule as unknown as { AudioRecorderWeb: typeof AudioModule.AudioRecorder }).AudioRecorderWeb
+        : AudioModule.AudioRecorder;
+    const recorder = new Recorder(platformOptions(OPTIONS));
     await recorder.prepareToRecordAsync();
     recorder.record();
     const startedAt = Date.now();
