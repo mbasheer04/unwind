@@ -22,6 +22,40 @@ TIMEOUT_S = 5.0
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 _client = None
+_sentiment = None
+
+
+def sentiment(text: str) -> Optional[dict]:
+    """Local sentiment of a transcript (VADER: offline, no API key, English only).
+
+    Returns {"label", "score"}: score is -1 (very negative) .. 1 (very positive).
+    Returns None if the text is empty or VADER is unavailable, so the engine
+    simply carries on without it. Non-English text scores neutral.
+    """
+    global _sentiment
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        if _sentiment is None:
+            from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+
+            _sentiment = SentimentIntensityAnalyzer()
+        score = _sentiment.polarity_scores(text)["compound"]
+    except Exception as e:  # never break the plan over sentiment
+        print("[llm.sentiment] %s: %s" % (type(e).__name__, e))
+        return None
+    if score <= -0.55:
+        label = "very_negative"
+    elif score <= -0.05:
+        label = "negative"
+    elif score >= 0.55:
+        label = "very_positive"
+    elif score >= 0.05:
+        label = "positive"
+    else:
+        label = "neutral"
+    return {"label": label, "score": round(score, 2)}
 
 
 def _get_client():
@@ -55,6 +89,10 @@ def _context(req: PlanRequest, plan: Plan, scores: List[ActivityScore]) -> dict:
         ctx["transcript"] = req.voice.transcript.strip()
         if req.voice.tone_tags:
             ctx["tone_tags"] = req.voice.tone_tags
+        sent = sentiment(req.voice.transcript)
+        if sent:
+            ctx["transcript_sentiment"] = sent["label"]
+            ctx["transcript_sentiment_score_minus1_to_1"] = sent["score"]
     past = [s for s in scores if s.activity == plan.activity]
     if past:
         ctx["past_avg_hr_drop_for_this_activity"] = round(past[0].avg_hr_drop, 1)
@@ -68,6 +106,8 @@ _SYSTEM = (
     "plain and kind). Acknowledge what they are feeling using the context, "
     "then invite them into the chosen activity. No medical advice, no "
     "diagnoses, no numbers unless helpful. "
+    "If transcript_sentiment is negative, be gentler and name the feeling; "
+    "if positive, do not assume they are distressed. "
     'Reply only with JSON: {"message": "..."}'
 )
 
