@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import type { ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice } from './types';
+import type { AffirmRequest, Affirmations, ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice } from './types';
 
 /** Debug logging for the voice pipeline. Shows in the Metro terminal / browser console. */
 export const log = (...args: unknown[]) => console.log('[voice]', ...args);
@@ -15,6 +15,8 @@ export interface EngineClient {
   voice(uri: string): Promise<Voice>;
   /** Setup: first-recording transcript -> "What I heard" chips. */
   context(req: ContextRequest): Promise<ContextCard>;
+  /** Words for right now, from what they said. */
+  affirmations(req: AffirmRequest): Promise<Affirmations>;
 }
 
 /** Talks to the FastAPI backend. */
@@ -31,6 +33,11 @@ export function httpEngine(baseUrl: string): EngineClient {
     plan: (req) => call('/plan', { method: 'POST', body: JSON.stringify(req) }),
     outcome: (o) => call('/outcome', { method: 'POST', body: JSON.stringify(o) }),
     history: (id) => call(`/history/${encodeURIComponent(id)}`),
+    async affirmations(req) {
+      const out = await call<Affirmations>('/affirmations', { method: 'POST', body: JSON.stringify(req) });
+      log('affirmations', out);
+      return out;
+    },
     async context(req) {
       log('POST /context', { chars: req.transcript.length });
       const card = await call<ContextCard>('/context', { method: 'POST', body: JSON.stringify(req) });
@@ -90,6 +97,9 @@ export const stubEngine: EngineClient = {
   async outcome() {},
   async history(userId) {
     return { user_id: userId, scores: [] };
+  },
+  async affirmations() {
+    throw new Error('Personal words need the backend. Set EXPO_PUBLIC_API_URL in frontend/.env.local.');
   },
   async context() {
     // No backend -> no engine to read the transcript. Don't invent chips.

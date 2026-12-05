@@ -1,16 +1,17 @@
 import { engine, log } from '@/api/engine';
 import type { Activity, Plan, Trigger } from '@/api/types';
 import type { Params } from '@/lib/nav';
-import { getSnapshot, USER_ID } from '@/state/store';
+import { actions, getSnapshot, latestHr, USER_ID } from '@/state/store';
 
-/** Ask the engine what would help, given what the person just said. */
+/**
+ * Ask the engine what would help, given what the person just said.
+ * Also starts a "session" (plan + heart rate now) so Did that help can compare before/after.
+ */
 export async function planFromVoice(transcript: string, trigger: Trigger = { type: 'reactive', reason: 'user_tap' }): Promise<Plan> {
-  const plan = await engine.plan({
-    user_id: USER_ID,
-    snapshot: getSnapshot(),
-    trigger,
-    voice: { transcript, tone_tags: [] },
-  });
+  const voice = { transcript, tone_tags: [] };
+  const beforeHr = latestHr();
+  const plan = await engine.plan({ user_id: USER_ID, snapshot: getSnapshot(), trigger, voice });
+  actions.setPlan(plan, trigger, beforeHr, voice);
   log('plan', plan);
   return plan;
 }
@@ -23,4 +24,14 @@ export const ACTIVITY_ROUTE: Record<Activity, { label: string; to: string; param
   message_friend: { label: 'Reach out to someone', to: '/unsent' },
   scream: { label: 'Scream it out', to: '/outlet/scream' },
   sing: { label: 'Sing it out', to: '/outlet/sing' },
+};
+
+/** How to talk about an activity in a sentence ("Breathing has helped…"). */
+export const ACTIVITY_NAME: Record<Activity, string> = {
+  breathe: 'Breathing',
+  reframe: 'Finding new words',
+  unsent_letter: 'Saying it out loud',
+  message_friend: 'Reaching out',
+  scream: 'Screaming it out',
+  sing: 'Singing it out',
 };

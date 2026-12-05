@@ -13,6 +13,19 @@ import { useStore, useToast } from '@/state/unwind';
 const CHAPTERS = ['Feeling it', 'Finding your feet', 'Rebuilding', 'Lighter'];
 const CHAPTER_NOW = 1;
 
+/** "Since last night", from the body snapshot rather than fixed text. */
+function sinceLastNight(snap: { sleepHours: number; restingDelta: number }): string {
+  const short = snap.sleepHours < 6;
+  const high = snap.restingDelta >= 5;
+  const sleepPart = short ? `You slept just ${snap.sleepHours} hours` : `You slept ${snap.sleepHours} hours`;
+  const heartPart = high ? `your heart is running ${snap.restingDelta} beats above normal` : 'your heart is close to normal';
+  const advice =
+    short || high
+      ? 'Drink plenty of water today: a big glass now, then one every couple of hours. Skip coffee after 2pm.'
+      : 'A good base for today. Keep it gentle.';
+  return `${sleepPart} and ${heartPart}. ${advice}`;
+}
+
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
@@ -36,9 +49,7 @@ export function Home() {
   const toast = useToast((st) => st.show);
   const snap = useSnapshot();
 
-  const text = snap
-    ? `You slept just ${snap.sleepHours} hours and your heart is running ${snap.restingDelta} beats above normal. Drink plenty of water today: a big glass now, then one every couple of hours. Skip coffee after 2pm.`
-    : 'Reading your night…';
+  const text = snap ? sinceLastNight(snap) : 'Reading your night…';
 
   return (
     <MainLayout active="today">
@@ -135,7 +146,7 @@ export function Home() {
 
       <Pressable accessibilityRole="button" onPress={() => go('/affirm')} style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 }}>
-          <Text style={{ flex: 1, fontFamily: F.serifItalic, fontSize: 17, lineHeight: 23, color: C.ink }}>“This feeling will pass.”</Text>
+          <Text style={{ flex: 1, fontFamily: F.serifItalic, fontSize: 17, lineHeight: 23, color: C.ink }}>Words for right now, from what you told me.</Text>
           <Text style={{ fontFamily: F.sansSb, fontSize: 13, color: C.primaryDeep }}>Say it with me</Text>
         </Card>
       </Pressable>

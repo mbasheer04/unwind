@@ -131,6 +131,15 @@ class ContextRequest(BaseModel):
     help_options: List[str] = Field(default_factory=list, description="Chips the app offers for 'what helps'")
 
 
+class AffirmRequest(BaseModel):
+    transcript: str = Field("", description="The most recent thing they said (vent, letter or first recording)")
+    context: List[str] = Field(default_factory=list, description="Their What I heard chips")
+
+
+class Affirmations(BaseModel):
+    affirmations: List[str]
+
+
 class ContextCard(BaseModel):
     """Chips for the What I heard screen, pulled from the transcript."""
     context: List[str] = Field(default_factory=list, description="Short phrases: what's going on (max 4)")

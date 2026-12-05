@@ -14,6 +14,8 @@ type State = {
   planTrigger: Trigger | null;
   planBeforeHr: number | null;
   planVoice: Voice | null;
+  /** When the current plan was made (ms), for "N minutes later" on Did that help. */
+  planStartedAt: number | null;
 };
 
 let state: State = {
@@ -22,6 +24,7 @@ let state: State = {
   planTrigger: null,
   planBeforeHr: null,
   planVoice: null,
+  planStartedAt: null,
 };
 const listeners = new Set<() => void>();
 
@@ -42,10 +45,14 @@ export function useStore<T>(select: (s: State) => T): T {
 
 export const actions = {
   setPlan(plan: Plan, trigger: Trigger, beforeHr: number, voice: Voice | null = null) {
-    set({ plan, planTrigger: trigger, planBeforeHr: beforeHr, planVoice: voice });
+    set({ plan, planTrigger: trigger, planBeforeHr: beforeHr, planVoice: voice, planStartedAt: Date.now() });
+  },
+  /** Start a before/after comparison without an engine plan (e.g. breathing straight from a nudge). */
+  markStart(beforeHr: number) {
+    if (state.planStartedAt === null) set({ planBeforeHr: beforeHr, planStartedAt: Date.now() });
   },
   clearPlan() {
-    set({ plan: null, planTrigger: null, planBeforeHr: null, planVoice: null });
+    set({ plan: null, planTrigger: null, planBeforeHr: null, planVoice: null, planStartedAt: null });
   },
 };
 

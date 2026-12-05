@@ -53,3 +53,7 @@ export type History = { user_id: string; scores: ActivityScore[] };
 /** Setup "What I heard": chips the engine pulls out of the first recording. */
 export type ContextRequest = { transcript: string; help_options: string[] };
 export type ContextCard = { context: string[]; friends: string[]; helps: string[] };
+
+/** Words for right now, written by the engine from what they said. */
+export type AffirmRequest = { transcript: string; context: string[] };
+export type Affirmations = { affirmations: string[] };

@@ -2,7 +2,9 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app import engine, store, voice
-from app.models import ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice
+from app.models import (
+    AffirmRequest, Affirmations, ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice,
+)
 
 router = APIRouter()
 
@@ -29,6 +31,18 @@ def heard(req: ContextRequest) -> ContextCard:
         raise HTTPException(502, str(e)) from e
     print(f"[context] {card.model_dump()}")  # TEMP debug
     return card
+
+
+@router.post("/affirmations", response_model=Affirmations)
+def affirmations(req: AffirmRequest) -> Affirmations:
+    """Words for right now, written from what they said."""
+    try:
+        out = engine.affirmations(req)
+    except engine.AffirmError as e:
+        print(f"[affirmations] failed: {e}")  # TEMP debug
+        raise HTTPException(502, str(e)) from e
+    print(f"[affirmations] {out.affirmations}")  # TEMP debug
+    return out
 
 
 @router.post("/voice", response_model=Voice)

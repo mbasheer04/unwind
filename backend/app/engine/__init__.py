@@ -5,8 +5,11 @@ and change anything behind them.
 """
 from typing import List
 
-from app.models import ActivityScore, ContextCard, ContextRequest, Outcome, Plan, PlanRequest
-from app.engine import context, llm, rules
+from app.models import (
+    ActivityScore, AffirmRequest, Affirmations, ContextCard, ContextRequest, Outcome, Plan, PlanRequest,
+)
+from app.engine import affirm, context, llm, rules
+from app.engine.affirm import AffirmError  # noqa: F401  (re-exported for routes)
 from app.engine.context import ContextError  # noqa: F401  (re-exported for routes)
 
 
@@ -30,6 +33,11 @@ def heard(req: ContextRequest) -> ContextCard:
     Raises ContextError if the LLM is unavailable; the app then lets the person add chips themselves.
     """
     return context.extract(req)
+
+
+def affirmations(req: AffirmRequest) -> Affirmations:
+    """Words for right now, written from what they said. Raises AffirmError if the LLM is unavailable."""
+    return affirm.write(req)
 
 
 def learn(outcome: Outcome) -> None:
