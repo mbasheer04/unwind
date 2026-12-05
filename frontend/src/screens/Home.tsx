@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { Plan } from '@/api/types';
 
 import { Icon, Logo } from '@/components/unwind/Icon';
 import { MainLayout } from '@/components/unwind/MainLayout';
@@ -7,6 +10,7 @@ import { T } from '@/components/unwind/Text';
 import { Card, IconBox, Panel } from '@/components/unwind/ui';
 import { C, F } from '@/constants/unwind';
 import { go } from '@/lib/nav';
+import { ACTIVITY_ROUTE, suggestFrom } from '@/lib/plan';
 import { useSnapshot } from '@/services/useSnapshot';
 import { useStore, useToast } from '@/state/unwind';
 
@@ -50,6 +54,24 @@ export function Home() {
   const snap = useSnapshot();
 
   const text = snap ? sinceLastNight(snap) : 'Reading your night…';
+
+  // On top of the body-based default: a line about what they last said, and something to do about it.
+  const lastVent = useStore((st) => st.lastVent);
+  const firstNote = useStore((st) => st.firstNote);
+  const said = (lastVent || firstNote).trim();
+  const [suggestion, setSuggestion] = useState<Plan | null>(null);
+  useEffect(() => {
+    setSuggestion(null);
+    if (!said) return;
+    let cancelled = false;
+    suggestFrom(said)
+      .then((p) => !cancelled && setSuggestion(p))
+      .catch((e) => console.warn('[Home] suggestion failed, showing the default only:', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [said]);
+  const todo = suggestion ? ACTIVITY_ROUTE[suggestion.activity] : null;
 
   return (
     <MainLayout active="today">
@@ -114,6 +136,18 @@ export function Home() {
             <Text style={[s.pillTxt, { color: C.primaryDeep }]}>{remind ? 'Reminder set for noon' : 'Remind me at noon'}</Text>
           </Pressable>
         </View>
+        {suggestion && todo ? (
+          <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.lilac3 }}>
+            <T v="label" color={C.primaryDeep}>From what you told me</T>
+            <Text style={{ marginTop: 6, fontFamily: F.serifRegular, fontSize: 17, lineHeight: 24, color: C.ink }}>{suggestion.message}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => go(todo.to, todo.params)}
+              style={[s.pillBtn, { alignSelf: 'flex-start', marginTop: 12, borderWidth: 1.5, borderColor: C.primary }]}>
+              <Text style={[s.pillTxt, { color: C.primaryDeep }]}>Try this: {todo.label}</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </Panel>
 
       {!connected ? (

@@ -35,3 +35,25 @@ export const ACTIVITY_NAME: Record<Activity, string> = {
   scream: 'Screaming it out',
   sing: 'Singing it out',
 };
+
+const suggestions = new Map<string, Promise<Plan>>();
+
+/**
+ * A line about what they said plus something to do, for Today. Uses /plan but does NOT start a session
+ * (no setPlan), so Did that help isn't triggered. Cached per transcript so Today doesn't re-ask on every visit.
+ */
+export function suggestFrom(transcript: string): Promise<Plan> {
+  const key = transcript.trim();
+  let p = suggestions.get(key);
+  if (!p) {
+    p = engine.plan({
+      user_id: USER_ID,
+      snapshot: getSnapshot(),
+      trigger: { type: 'reactive', reason: 'user_tap' },
+      voice: { transcript: key, tone_tags: [] },
+    });
+    p.catch(() => suggestions.delete(key)); // let a later visit retry
+    suggestions.set(key, p);
+  }
+  return p;
+}
