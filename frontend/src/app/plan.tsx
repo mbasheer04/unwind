@@ -88,7 +88,7 @@ export default function PlanScreen() {
       ) : (
         <View style={styles.row}>
           <Pressable style={[styles.button, styles.secondary]} onPress={() => finish(false)}>
-            <Text style={[styles.buttonText, { color: Colors.accent }]}>Didn't help</Text>
+            <Text style={[styles.buttonText, { color: Colors.accent }]}>Didn&apos;t help</Text>
           </Pressable>
           <Pressable style={styles.button} onPress={() => finish(true)}>
             <Text style={styles.buttonText}>That helped</Text>
