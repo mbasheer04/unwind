@@ -122,3 +122,17 @@ class ActivityScore(BaseModel):
 class History(BaseModel):
     user_id: str
     scores: List[ActivityScore]
+
+
+# ---------- Setup: "What I heard" ----------
+
+class ContextRequest(BaseModel):
+    transcript: str = Field(..., description="What the person said on the first-recording screen")
+    help_options: List[str] = Field(default_factory=list, description="Chips the app offers for 'what helps'")
+
+
+class ContextCard(BaseModel):
+    """Chips for the What I heard screen, pulled from the transcript."""
+    context: List[str] = Field(default_factory=list, description="Short phrases: what's going on (max 4)")
+    friends: List[str] = Field(default_factory=list, description="First names of supportive people mentioned")
+    helps: List[str] = Field(default_factory=list, description="Subset of help_options they mentioned")

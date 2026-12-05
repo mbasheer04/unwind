@@ -44,6 +44,7 @@ EXPO_PUBLIC_API_URL=http://<your-laptop-LAN-IP>:8000
 | Endpoint | In | Out |
 | --- | --- | --- |
 | `POST /plan` | `PlanRequest` (snapshot, trigger, optional voice) | `Plan` (path, activity, message, cue) |
+| `POST /context` | `{ transcript, help_options }` | `ContextCard` (context, friends, helps chips for setup) |
 | `POST /voice` | multipart `audio` file (m4a / webm) | `Voice` (transcript) via gemini-3.5-transcribe |
 | `POST /outcome` | `Outcome` (before/after HR, helped?) | 204 |
 | `GET /history/{user_id}` | | `History` (per-activity scores) |

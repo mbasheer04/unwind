@@ -27,6 +27,8 @@ interface Data {
   reasons: string[];
   support: string;
   firstNote: string;
+  /** The transcript the context chips were generated from (so they're made once per recording). */
+  contextFor: string;
   context: string[];
   friends: string[];
   helps: string[];
@@ -72,6 +74,7 @@ export const initialData: Data = {
   reasons: [],
   support: '',
   firstNote: '',
+  contextFor: '',
   // Filled by the person on "What I heard" (no invented defaults).
   context: [],
   friends: [],

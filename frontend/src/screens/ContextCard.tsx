@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+import { engine } from '@/api/engine';
 import { View } from 'react-native';
 
 import { Chips, Screen, Spacer, TopBar } from '@/components/unwind/Screen';
@@ -18,8 +20,42 @@ export function ContextCard() {
   const helps = useStore((s) => s.helps);
   const toggleIn = useStore((s) => s.toggleIn);
   const patch = useStore((s) => s.patch);
+  const contextFor = useStore((s) => s.contextFor);
   const [editing, setEditing] = useState<Editing>(null);
   const [text, setText] = useState('');
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState(false);
+
+  // Ask the engine to turn the first recording into chips, once per recording.
+  const note = firstNote.trim();
+  useEffect(() => {
+    if (!note || contextFor === note) return;
+    let cancelled = false;
+    setReading(true);
+    setReadError(false);
+    engine
+      .context({ transcript: note, help_options: HELPS })
+      .then((card) => {
+        if (cancelled) return;
+        const st = useStore.getState();
+        patch({
+          context: card.context,
+          friends: [...new Set([...st.friends, ...card.friends])],
+          helps: [...new Set([...st.helps, ...card.helps])],
+          contextFor: note,
+        });
+      })
+      .catch((e) => {
+        console.warn('[ContextCard] /context failed:', e);
+        if (!cancelled) setReadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setReading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [note, contextFor, patch]);
 
   const open = (e: Editing) => {
     setEditing(e);
@@ -70,7 +106,15 @@ export function ContextCard() {
 
       <Card style={{ marginTop: firstNote.trim() ? 12 : 24 }}>
         <T v="label">What’s going on</T>
-        {context.length === 0 ? <T v="main" style={{ marginTop: 4, fontSize: 13 }}>Add a few words in your own terms.</T> : null}
+        {reading ? (
+          <T v="main" style={{ marginTop: 4, fontSize: 13 }}>Pulling out what I heard…</T>
+        ) : readError ? (
+          <T v="main" style={{ marginTop: 4, fontSize: 13 }}>I couldn’t pull that together just now. Add a few words yourself.</T>
+        ) : context.length === 0 ? (
+          <T v="main" style={{ marginTop: 4, fontSize: 13 }}>
+            {note ? 'Nothing specific stood out. Add a few words in your own terms.' : 'Add a few words in your own terms.'}
+          </T>
+        ) : null}
         <View style={{ marginTop: 10 }}>
           <Chips>
             {context.map((c, i) => (

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app import engine, store, voice
-from app.models import History, Outcome, Plan, PlanRequest, Voice
+from app.models import ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice
 
 router = APIRouter()
 
@@ -17,6 +17,18 @@ def health() -> dict:
 @router.post("/plan", response_model=Plan)
 def plan(req: PlanRequest) -> Plan:
     return engine.decide(req, store.scores_for(req.user_id))
+
+
+@router.post("/context", response_model=ContextCard)
+def heard(req: ContextRequest) -> ContextCard:
+    """Setup: first-recording transcript -> chips for the What I heard screen."""
+    try:
+        card = engine.heard(req)
+    except engine.ContextError as e:
+        print(f"[context] failed: {e}")  # TEMP debug
+        raise HTTPException(502, str(e)) from e
+    print(f"[context] {card.model_dump()}")  # TEMP debug
+    return card
 
 
 @router.post("/voice", response_model=Voice)

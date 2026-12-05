@@ -49,3 +49,7 @@ export type Outcome = {
 
 export type ActivityScore = { activity: Activity; tries: number; avg_hr_drop: number };
 export type History = { user_id: string; scores: ActivityScore[] };
+
+/** Setup "What I heard": chips the engine pulls out of the first recording. */
+export type ContextRequest = { transcript: string; help_options: string[] };
+export type ContextCard = { context: string[]; friends: string[]; helps: string[] };

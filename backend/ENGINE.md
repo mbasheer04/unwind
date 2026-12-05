@@ -65,6 +65,7 @@ All endpoints were tested over HTTP and work, including the learning override.
   - `snapshot = { samples: [{ts, hr, hrv}] (last ~60, 1/sec), baseline: {resting_hr, hrv}, sleep?: {hours, quality 0..1}, local_time }`
   - `trigger = { type: proactive|reactive, reason: hr_spike|late_night|user_tap }`
   - `voice = { transcript, tone_tags: [str] }`. Sent when the person used "Talk to me". The transcript is verbatim (fillers kept). **Tone is the engine's job**: `/voice` only transcribes, and `tone_tags` is always empty. The engine model should judge tone itself. The voice part of the contract is expected to change for that; coordinate with the frontend dev.
+- `POST /context`: `{ transcript, help_options }` → `{ context, friends, helps }`. Setup's "What I heard" chips, pulled from the first recording by `engine.heard()` (`engine/context.py`, same OpenAI client as `llm.py`). The prompt tells it never to include the ex's name (an instruction, not a guarantee); `helps` is filtered to `help_options`. 502 if the LLM is unavailable.
 - `POST /voice`: multipart `audio` file → `Voice`. The app calls this first, then passes the result into `/plan`.
   - `Plan = { id, path: talk|let_out, activity, message, cue }`
   - `activity`: `unsent_letter | reframe | message_friend | scream | sing | breathe`

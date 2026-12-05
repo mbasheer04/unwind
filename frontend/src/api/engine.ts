@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import type { History, Outcome, Plan, PlanRequest, Voice } from './types';
+import type { ContextCard, ContextRequest, History, Outcome, Plan, PlanRequest, Voice } from './types';
 
 /** Debug logging for the voice pipeline. Shows in the Metro terminal / browser console. */
 export const log = (...args: unknown[]) => console.log('[voice]', ...args);
@@ -13,6 +13,8 @@ export interface EngineClient {
   history(userId: string): Promise<History>;
   /** Recorded clip (local file uri) -> transcript + tone tags. */
   voice(uri: string): Promise<Voice>;
+  /** Setup: first-recording transcript -> "What I heard" chips. */
+  context(req: ContextRequest): Promise<ContextCard>;
 }
 
 /** Talks to the FastAPI backend. */
@@ -29,6 +31,12 @@ export function httpEngine(baseUrl: string): EngineClient {
     plan: (req) => call('/plan', { method: 'POST', body: JSON.stringify(req) }),
     outcome: (o) => call('/outcome', { method: 'POST', body: JSON.stringify(o) }),
     history: (id) => call(`/history/${encodeURIComponent(id)}`),
+    async context(req) {
+      log('POST /context', { chars: req.transcript.length });
+      const card = await call<ContextCard>('/context', { method: 'POST', body: JSON.stringify(req) });
+      log('context', card);
+      return card;
+    },
     async voice(uri) {
       const url = `${baseUrl}/voice`;
       const form = new FormData();
@@ -82,6 +90,10 @@ export const stubEngine: EngineClient = {
   async outcome() {},
   async history(userId) {
     return { user_id: userId, scores: [] };
+  },
+  async context() {
+    // No backend -> no engine to read the transcript. Don't invent chips.
+    throw new Error('What I heard needs the backend. Set EXPO_PUBLIC_API_URL in frontend/.env.local.');
   },
   async voice() {
     // Never invent what the person said. Without a backend there is no transcription.

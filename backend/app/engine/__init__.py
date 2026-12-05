@@ -1,12 +1,13 @@
 """Feel-better engine. Owned by the engine person.
 
-The routes only ever call these two functions. Keep the signatures stable
+The routes only ever call these functions. Keep the signatures stable
 and change anything behind them.
 """
 from typing import List
 
-from app.models import ActivityScore, Outcome, Plan, PlanRequest
-from app.engine import llm, rules
+from app.models import ActivityScore, ContextCard, ContextRequest, Outcome, Plan, PlanRequest
+from app.engine import context, llm, rules
+from app.engine.context import ContextError  # noqa: F401  (re-exported for routes)
 
 
 def decide(req: PlanRequest, scores: List[ActivityScore]) -> Plan:
@@ -21,6 +22,14 @@ def decide(req: PlanRequest, scores: List[ActivityScore]) -> Plan:
     if msg:
         plan = plan.model_copy(update={"message": msg})
     return plan
+
+
+def heard(req: ContextRequest) -> ContextCard:
+    """Setup: turn the first recording's transcript into "What I heard" chips.
+
+    Raises ContextError if the LLM is unavailable; the app then lets the person add chips themselves.
+    """
+    return context.extract(req)
 
 
 def learn(outcome: Outcome) -> None:
