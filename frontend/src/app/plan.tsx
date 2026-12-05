@@ -27,6 +27,7 @@ const CUE: Record<Cue, string> = {
 export default function PlanScreen() {
   const plan = useStore((s) => s.plan);
   const beforeHr = useStore((s) => s.planBeforeHr);
+  const voice = useStore((s) => s.planVoice);
   const [done, setDone] = useState(false);
 
   if (!plan) {
@@ -57,6 +58,15 @@ export default function PlanScreen() {
       <Text style={styles.path}>{plan.path === 'talk' ? 'Talk it out' : 'Let it out'}</Text>
       <Text style={styles.title}>{ACTIVITY[plan.activity]}</Text>
       <Text style={styles.body}>{plan.message}</Text>
+
+      {voice?.transcript ? (
+        <View style={styles.heard}>
+          <Text style={styles.muted}>
+            You said{voice.tone_tags?.length ? ` · sounded ${voice.tone_tags.join(', ')}` : ''}
+          </Text>
+          <Text style={styles.heardText}>“{voice.transcript}”</Text>
+        </View>
+      ) : null}
 
       <View style={styles.activity}>
         <Text style={styles.muted}>TODO: {plan.activity} flow goes here</Text>
@@ -95,6 +105,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: Colors.text },
   body: { fontSize: 17, lineHeight: 24, color: Colors.text },
   muted: { color: Colors.muted },
+  heard: { backgroundColor: Colors.signalSoft, borderRadius: 14, padding: Spacing.md, gap: 4 },
+  heardText: { color: Colors.text, fontStyle: 'italic', lineHeight: 22 },
   activity: {
     flex: 1,
     borderWidth: 1,

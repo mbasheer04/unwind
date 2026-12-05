@@ -13,8 +13,11 @@ backend/    FastAPI: API routes + the feel-better engine
 cd backend
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+copy .env.example .env
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
+
+Put your Gemini key in `backend/.env` (`GEMINI_API_KEY=...`, from Google AI Studio). It's gitignored; never commit it.
 
 API docs (the contract): http://localhost:8000/docs
 
@@ -41,6 +44,7 @@ EXPO_PUBLIC_API_URL=http://<your-laptop-LAN-IP>:8000
 | Endpoint | In | Out |
 | --- | --- | --- |
 | `POST /plan` | `PlanRequest` (snapshot, trigger, optional voice) | `Plan` (path, activity, message, cue) |
+| `POST /voice` | multipart `audio` file (m4a / webm) | `Voice` (transcript) via gemini-3.5-transcribe |
 | `POST /outcome` | `Outcome` (before/after HR, helped?) | 204 |
 | `GET /history/{user_id}` | | `History` (per-activity scores) |
 
@@ -53,4 +57,6 @@ Shapes live in `backend/app/models.py`, mirrored by hand in `frontend/src/api/ty
   - `wearable/mock.ts`: scenario-driven fake wearable behind a `WearableSource` interface
   - `api/engine.ts`: `EngineClient` with HTTP and stub versions
   - `state/store.ts`: sample window, current plan
+  - `components/voice-button.tsx`: tap-to-talk recorder (expo-audio) → `/voice` → `/plan`
   - `app/index.tsx`: dashboard; `app/plan.tsx`: plan screen (activity flows still TODO)
+- **Voice**: `backend/app/voice.py` calls Gemini's REST API: `gemini-3.5-transcribe` for the verbatim transcript. Tone is left to the engine model. It uses httpx, not the google-genai SDK, which fails to import on Python 3.9 / Windows.

@@ -1,4 +1,8 @@
-from fastapi import FastAPI
+from dotenv import load_dotenv
+
+load_dotenv()  # backend/.env -> GEMINI_API_KEY etc. Must run before app imports read env.
+
+from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes import router

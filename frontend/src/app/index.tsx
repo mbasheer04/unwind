@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { engine, engineMode } from '@/api/engine';
-import type { Trigger, WearableSample } from '@/api/types';
+import type { Trigger, Voice, WearableSample } from '@/api/types';
+import { VoiceButton } from '@/components/voice-button';
 import { Colors, Spacing } from '@/constants/theme';
 import { isLateNight, isSpike, stressLabel, stressScore } from '@/lib/stress';
 import { actions, getSnapshot, latestHr, USER_ID, useStore, wearable } from '@/state/store';
@@ -33,12 +34,12 @@ export default function Dashboard() {
     }
   }, [samples, nudge, score]);
 
-  async function startPlan(trigger: Trigger) {
+  async function startPlan(trigger: Trigger, voice: Voice | null = null) {
     setLoading(true);
     setError(null);
     try {
-      const plan = await engine.plan({ user_id: USER_ID, snapshot: getSnapshot(), trigger });
-      actions.setPlan(plan, trigger, latestHr());
+      const plan = await engine.plan({ user_id: USER_ID, snapshot: getSnapshot(), trigger, voice });
+      actions.setPlan(plan, trigger, latestHr(), voice);
       nudgedAt.current = Date.now();
       setNudge(null);
       router.push('/plan');
@@ -88,6 +89,10 @@ export default function Dashboard() {
         onPress={() => startPlan({ type: 'reactive', reason: 'user_tap' })}>
         <Text style={styles.buttonText}>{loading ? 'One sec…' : "I'm not ok"}</Text>
       </Pressable>
+      <VoiceButton
+        disabled={loading}
+        onVoice={(v) => startPlan({ type: 'reactive', reason: 'user_tap' }, v)}
+      />
       {error && <Text style={styles.error}>{error}</Text>}
 
       {showDev && (

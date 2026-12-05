@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { Plan, Snapshot, Trigger, WearableSample } from '@/api/types';
+import type { Plan, Snapshot, Trigger, Voice, WearableSample } from '@/api/types';
 import { createMockWearable } from '@/wearable/mock';
 
 const WINDOW = 60; // samples kept (1/sec -> last minute)
@@ -13,9 +13,16 @@ type State = {
   plan: Plan | null;
   planTrigger: Trigger | null;
   planBeforeHr: number | null;
+  planVoice: Voice | null;
 };
 
-let state: State = { samples: [], plan: null, planTrigger: null, planBeforeHr: null };
+let state: State = {
+  samples: [],
+  plan: null,
+  planTrigger: null,
+  planBeforeHr: null,
+  planVoice: null,
+};
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -34,11 +41,11 @@ export function useStore<T>(select: (s: State) => T): T {
 }
 
 export const actions = {
-  setPlan(plan: Plan, trigger: Trigger, beforeHr: number) {
-    set({ plan, planTrigger: trigger, planBeforeHr: beforeHr });
+  setPlan(plan: Plan, trigger: Trigger, beforeHr: number, voice: Voice | null = null) {
+    set({ plan, planTrigger: trigger, planBeforeHr: beforeHr, planVoice: voice });
   },
   clearPlan() {
-    set({ plan: null, planTrigger: null, planBeforeHr: null });
+    set({ plan: null, planTrigger: null, planBeforeHr: null, planVoice: null });
   },
 };
 

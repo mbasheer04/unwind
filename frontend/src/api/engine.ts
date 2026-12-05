@@ -1,10 +1,14 @@
-import type { History, Outcome, Plan, PlanRequest } from './types';
+import { Platform } from 'react-native';
+
+import type { History, Outcome, Plan, PlanRequest, Voice } from './types';
 
 /** Everything the app needs from the feel-better engine. */
 export interface EngineClient {
   plan(req: PlanRequest): Promise<Plan>;
   outcome(o: Outcome): Promise<void>;
   history(userId: string): Promise<History>;
+  /** Recorded clip (local file uri) -> transcript + tone tags. */
+  voice(uri: string): Promise<Voice>;
 }
 
 /** Talks to the FastAPI backend. */
@@ -21,6 +25,20 @@ export function httpEngine(baseUrl: string): EngineClient {
     plan: (req) => call('/plan', { method: 'POST', body: JSON.stringify(req) }),
     outcome: (o) => call('/outcome', { method: 'POST', body: JSON.stringify(o) }),
     history: (id) => call(`/history/${encodeURIComponent(id)}`),
+    async voice(uri) {
+      const form = new FormData();
+      if (Platform.OS === 'web') {
+        const blob = await (await fetch(uri)).blob();
+        form.append('audio', blob, 'voice.webm');
+      } else {
+        // React Native's FormData takes a { uri, name, type } file descriptor.
+        form.append('audio', { uri, name: 'voice.m4a', type: 'audio/mp4' } as unknown as Blob);
+      }
+      // No Content-Type header: fetch sets the multipart boundary itself.
+      const res = await fetch(`${baseUrl}/voice`, { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`/voice failed: ${res.status} ${await res.text()}`);
+      return (await res.json()) as Voice;
+    },
   };
 }
 
@@ -44,6 +62,12 @@ export const stubEngine: EngineClient = {
   async outcome() {},
   async history(userId) {
     return { user_id: userId, scores: [] };
+  },
+  async voice() {
+    // Never invent what the person said. Without a backend there is no transcription.
+    throw new Error(
+      'Voice needs the backend. Set EXPO_PUBLIC_API_URL in frontend/.env.local and restart expo.',
+    );
   },
 };
 

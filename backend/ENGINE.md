@@ -29,6 +29,8 @@ The flow, from the original design diagram:
 - **The engine lives in the backend, not in the app**: the LLM API key can't ship in a mobile app, and history needs a home.
 - **Routes stay thin.** `app/routes.py` only validates, calls the engine and stores. All logic goes in `app/engine/`.
 - **The mock wearable lives in the frontend.** The app sends snapshots to `/plan` the way a real wearable integration would. The demo "trigger a spike" control is local to the phone.
+- **AI provider: Google Gemini**, for voice and (by team decision) for the engine. One key: `GEMINI_API_KEY` in `backend/.env`.
+- **Call Gemini over REST with httpx**, as `app/voice.py` does. The `google-genai` SDK fails to import on the team's Python 3.9 / Windows setup (cryptography DLL error). Upgrading to Python 3.11+ would likely fix it if you'd rather use the SDK.
 - **The frontend has a stub engine** (`frontend/src/api/engine.ts`) and only calls the backend when `EXPO_PUBLIC_API_URL` is set, so frontend and engine work don't block each other.
 
 ## What exists now
@@ -39,6 +41,7 @@ backend/app/
   routes.py        GET /health, POST /plan, POST /outcome, GET /history/{user_id}
   models.py        THE CONTRACT: request/response shapes
   store.py         outcomes in data/outcomes.json; per-activity avg HR drop
+  voice.py         POST /voice: audio -> gemini-3.5-transcribe -> { transcript (verbatim) }
   engine/
     __init__.py    decide(req, scores) -> Plan, learn(outcome) -> None   <- the only entry points
     rules.py       working stub rules (see below)
@@ -61,7 +64,8 @@ All endpoints were tested over HTTP and work, including the learning override.
   - `PlanRequest = { user_id, snapshot, trigger, voice? }`
   - `snapshot = { samples: [{ts, hr, hrv}] (last ~60, 1/sec), baseline: {resting_hr, hrv}, sleep?: {hours, quality 0..1}, local_time }`
   - `trigger = { type: proactive|reactive, reason: hr_spike|late_night|user_tap }`
-  - `voice = { transcript, tone_tags: [str] }`. The app doesn't send voice yet.
+  - `voice = { transcript, tone_tags: [str] }`. Sent when the person used "Talk to me". The transcript is verbatim (fillers kept). **Tone is the engine's job**: `/voice` only transcribes, and `tone_tags` is always empty. The engine model should judge tone itself. The voice part of the contract is expected to change for that; coordinate with the frontend dev.
+- `POST /voice`: multipart `audio` file → `Voice`. The app calls this first, then passes the result into `/plan`.
   - `Plan = { id, path: talk|let_out, activity, message, cue }`
   - `activity`: `unsent_letter | reframe | message_friend | scream | sing | breathe`
   - `cue`: `walk | water | call | sleep`
@@ -73,7 +77,7 @@ All endpoints were tested over HTTP and work, including the learning override.
 - **Keep `decide(req, scores) -> Plan` and `learn(outcome) -> None` stable.** Change anything behind them freely.
 - **If you change a shape in `models.py`, tell the frontend dev.** `frontend/src/api/types.ts` is a hand-written mirror and must be updated to match. Prefer adding optional fields over renaming or removing existing ones.
 - **Python is 3.9 on the dev machine.** Use `Optional[...]` / `List[...]`, not `X | None` or `list[...]` in Pydantic models.
-- **The LLM API key comes from an env var** (e.g. via a `.env` file, which is already gitignored). Never commit it.
+- **The LLM API key comes from an env var**: `GEMINI_API_KEY` in `backend/.env` (gitignored, loaded by `main.py`). Never commit it.
 - **The LLM must not be able to break the response.** Validate its output into `Plan` and fall back to `rules.py` if the call fails or returns something invalid; a stressed person staring at a spinner is the worst outcome. Keep latency low.
 - Keep it hackathon-sized: a JSON file store is fine and real ML isn't needed.
 
@@ -81,7 +85,7 @@ All endpoints were tested over HTTP and work, including the learning override.
 
 1. **LLM-written `message`**: rules pick activity and cue; the LLM writes a short, warm message from the snapshot, trigger, transcript and history. Fall back to the canned `MESSAGES` in `rules.py`.
 2. **Optionally let the LLM choose the activity** when there's a transcript (talk vs let out), constrained to the enums.
-3. **Voice**: start with transcript only. Tone analysis is a rabbit hole; fake `tone_tags` or derive rough ones from the transcript with the LLM.
+3. **Transcription is done** (`/voice` with gemini-3.5-transcribe). Use `voice.transcript` in `decide()`, and have the engine model judge tone, e.g. to choose talk vs let out.
 4. **Learning**: the per-activity average HR drop is enough. Possibly weight in `helped` and mood, and use `learn()` for anything beyond the averages in `store.py`.
 5. Safety: if a transcript suggests the person may be in danger or crisis, the engine should not just suggest a breathing exercise. Return a message that points to real help (crisis line / trusted person). Consider adding a field for this, coordinated with the frontend.
 
