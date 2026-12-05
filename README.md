@@ -57,6 +57,8 @@ Shapes live in `backend/app/models.py`, mirrored by hand in `frontend/src/api/ty
   - `wearable/mock.ts`: scenario-driven fake wearable behind a `WearableSource` interface
   - `api/engine.ts`: `EngineClient` with HTTP and stub versions
   - `state/store.ts`: sample window, current plan
-  - `components/voice-button.tsx`: tap-to-talk recorder (expo-audio) → `/voice` → `/plan`
-  - `app/index.tsx`: dashboard; `app/plan.tsx`: plan screen (activity flows still TODO)
+  - `screens/` + `app/`: the 22 prototype screens (see `frontend/TRACKER.md` for routes and flows); UI kit in `components/unwind/`
+  - `services/`: seams for audio and health. Still mocked (`services/mock.ts` returns scripted transcripts): the real `AudioService` should record with expo-audio and call `/voice`
+  - `components/voice-button.tsx`: real tap-to-talk recorder (expo-audio) → `/voice` → `/plan`, used on the engine demo screen
+  - `app/engine.tsx`: original wearable/engine demo (long-press the version text in Settings); `app/plan.tsx`: its plan screen
 - **Voice**: `backend/app/voice.py` calls Gemini's REST API: `gemini-3.5-transcribe` for the verbatim transcript. Tone is left to the engine model. It uses httpx, not the google-genai SDK, which fails to import on Python 3.9 / Windows.
