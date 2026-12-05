@@ -33,6 +33,16 @@ function platformOptions(o: ExpoRecordingOptions) {
   return { ...common, ...o.web };
 }
 
+/** The clip was transcribed fine but contained no speech. Not a failure: tell the person. */
+export class NothingHeardError extends Error {
+  constructor() {
+    super('Nothing was heard in the recording');
+    this.name = 'NothingHeardError';
+  }
+}
+
+export const NOTHING_HEARD_MESSAGE = 'I didn’t hear anything that time. Try again, a little closer to the mic.';
+
 /** Metering is dBFS (about -60 quiet .. 0 loud) -> 0..1 for the waveform. */
 function toLevel(db: number | undefined): number {
   if (db === undefined || Number.isNaN(db)) return 0;
@@ -94,6 +104,10 @@ export const realAudio: AudioService = {
 
         const { transcript } = await engine.voice(uri);
         log('transcript', JSON.stringify(transcript));
+        if (!transcript.trim()) {
+          log('nothing heard', { purpose, durationSec });
+          throw new NothingHeardError();
+        }
         onTranscript(transcript);
         return { durationSec, transcript, audioUrl: uri };
       },

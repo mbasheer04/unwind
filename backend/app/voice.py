@@ -72,8 +72,13 @@ def transcribe(audio: bytes, mime_type: str) -> Voice:
         raise VoiceError(f"Gemini returned {res.status_code}: {res.text[:300]}")
 
     try:
-        parts = res.json()["candidates"][0]["content"].get("parts", [])
+        candidate = res.json()["candidates"][0]
     except (KeyError, IndexError, ValueError) as e:
         raise VoiceError(f"Unexpected Gemini response: {res.text[:300]}") from e
+    # No "content" with finishReason STOP = no speech heard: an empty transcript, not an error.
+    parts = candidate.get("content", {}).get("parts", [])
     transcript = "".join(p.get("text", "") for p in parts).strip()
+    if not transcript:
+        print(f"[voice] no speech in clip (finishReason={candidate.get('finishReason')!r}, "
+              f"usage={res.json().get('usageMetadata', {}).get('promptTokensDetails')})")  # TEMP debug
     return Voice(transcript=transcript)

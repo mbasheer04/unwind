@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { NOTHING_HEARD_MESSAGE } from './audio';
 import { services } from './index';
 import type { RecordingPurpose, RecordingResult, RecordingSession } from './types';
 
@@ -94,8 +95,12 @@ export function useRecorder(purpose: RecordingPurpose): RecorderState {
     try {
       return await s.stop();
     } catch (e) {
-      console.warn('[useRecorder] transcription failed:', e);
-      if (alive.current) setError('I couldn’t make out the words that time. Try again?');
+      const nothingHeard = e instanceof Error && e.name === 'NothingHeardError';
+      if (nothingHeard) console.log('[useRecorder] nothing heard');
+      else console.warn('[useRecorder] transcription failed:', e);
+      if (alive.current) {
+        setError(nothingHeard ? NOTHING_HEARD_MESSAGE : 'Something went wrong turning that into words. Try again?');
+      }
       return null;
     } finally {
       if (alive.current) setTranscribing(false);

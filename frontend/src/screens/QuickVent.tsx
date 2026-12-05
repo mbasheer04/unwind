@@ -80,7 +80,7 @@ export function QuickVent() {
       {!done ? (
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text accessibilityRole="header" style={{ marginTop: 56, fontFamily: F.serifRegular, fontSize: 28, lineHeight: 34, color: C.white }}>
-            {rec.error ? 'I can’t hear you yet.' : rec.transcribing ? 'Writing that down…' : 'I’m listening.'}
+            {rec.error ? 'I didn’t catch that.' : rec.transcribing ? 'Writing that down…' : 'I’m listening.'}
           </Text>
           <Text style={{ marginTop: 6, fontFamily: F.sansMd, fontSize: 14, lineHeight: 20, color: C.lilac2, textAlign: 'center' }}>
             {rec.error ?? (rec.transcribing ? 'One moment.' : `Say whatever’s there. ${fmtClock(rec.seconds)}`)}

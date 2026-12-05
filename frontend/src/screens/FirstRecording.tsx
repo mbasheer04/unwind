@@ -39,7 +39,12 @@ export function FirstRecording() {
     setBusy(true);
     if (rec.recording) {
       const r = await rec.stop();
-      if (r) patch({ firstNote: r.transcript });
+      if (!r) {
+        // Nothing heard / failed: stay so the message shows and they can try again.
+        setBusy(false);
+        return;
+      }
+      patch({ firstNote: r.transcript });
     }
     go('/heard');
     setBusy(false);

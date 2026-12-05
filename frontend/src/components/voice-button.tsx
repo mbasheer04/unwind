@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { engine } from '@/api/engine';
 import type { Voice } from '@/api/types';
 import { Colors, Spacing } from '@/constants/theme';
+import { NOTHING_HEARD_MESSAGE } from '@/services/audio';
 
 const MAX_SECONDS = 60;
 
@@ -62,7 +63,9 @@ export function VoiceButton({
       await recorder.stop();
       await setAudioModeAsync({ allowsRecording: false });
       if (!recorder.uri) throw new Error('No recording was saved.');
-      onVoice(await engine.voice(recorder.uri));
+      const v = await engine.voice(recorder.uri);
+      if (!v.transcript.trim()) setError(NOTHING_HEARD_MESSAGE);
+      else onVoice(v);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
