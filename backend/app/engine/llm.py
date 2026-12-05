@@ -3,6 +3,7 @@
 rules.py picks the activity and cue; the LLM writes `message` from the
 snapshot, trigger and transcript. Any failure returns None so the caller
 falls back to the canned rules message.
+
 """
 import json
 import os

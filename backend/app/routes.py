@@ -1,10 +1,12 @@
 """Thin HTTP layer. No logic here: validate, call the engine, store."""
-from fastapi import APIRouter
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from app import engine, store
-from app.models import History, Outcome, Plan, PlanRequest
+from app import engine, store, voice
+from app.models import History, Outcome, Plan, PlanRequest, Voice
 
 router = APIRouter()
+
+MAX_AUDIO_BYTES = 15 * 1024 * 1024  # Gemini inline audio limit is ~20 MB per request
 
 
 @router.get("/health")
@@ -15,6 +17,21 @@ def health() -> dict:
 @router.post("/plan", response_model=Plan)
 def plan(req: PlanRequest) -> Plan:
     return engine.decide(req, store.scores_for(req.user_id))
+
+
+@router.post("/voice", response_model=Voice)
+def transcribe(audio: UploadFile = File(...)) -> Voice:
+    """Audio clip -> { transcript }. The app passes the result to /plan as `voice`."""
+    data = audio.file.read()
+    if not data:
+        raise HTTPException(400, "Empty audio file")
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "Audio clip too long")
+    mime = voice.guess_mime(audio.filename or "", audio.content_type or "")
+    try:
+        return voice.transcribe(data, mime)
+    except voice.VoiceError as e:
+        raise HTTPException(502, str(e)) from e
 
 
 @router.post("/outcome", status_code=204)
