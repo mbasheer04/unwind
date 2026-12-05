@@ -74,7 +74,8 @@ export function useRecorder(purpose: RecordingPurpose): RecorderState {
       timer.current = setInterval(() => {
         setSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
       }, 250);
-    } catch {
+    } catch (e) {
+      console.warn('[useRecorder] could not start recording:', e);
       if (alive.current) setError('I couldn’t reach your microphone. Check permissions and try again.');
     } finally {
       busy.current = false;

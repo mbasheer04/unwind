@@ -23,15 +23,20 @@ def plan(req: PlanRequest) -> Plan:
 def transcribe(audio: UploadFile = File(...)) -> Voice:
     """Audio clip -> { transcript }. The app passes the result to /plan as `voice`."""
     data = audio.file.read()
+    mime = voice.guess_mime(audio.filename or "", audio.content_type or "")
+    print(f"[voice] received {len(data)} bytes, filename={audio.filename!r}, "
+          f"content_type={audio.content_type!r} -> sending as {mime}")  # TEMP debug
     if not data:
         raise HTTPException(400, "Empty audio file")
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Audio clip too long")
-    mime = voice.guess_mime(audio.filename or "", audio.content_type or "")
     try:
-        return voice.transcribe(data, mime)
+        result = voice.transcribe(data, mime)
     except voice.VoiceError as e:
+        print(f"[voice] failed: {e}")  # TEMP debug
         raise HTTPException(502, str(e)) from e
+    print(f"[voice] transcript ({len(result.transcript)} chars): {result.transcript[:80]!r}")  # TEMP debug
+    return result
 
 
 @router.post("/outcome", status_code=204)

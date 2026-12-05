@@ -1,6 +1,10 @@
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import type { History, Outcome, Plan, PlanRequest, Voice } from './types';
+
+/** Debug logging for the voice pipeline. Shows in the Metro terminal / browser console. */
+export const log = (...args: unknown[]) => console.log('[voice]', ...args);
 
 /** Everything the app needs from the feel-better engine. */
 export interface EngineClient {
@@ -26,18 +30,34 @@ export function httpEngine(baseUrl: string): EngineClient {
     outcome: (o) => call('/outcome', { method: 'POST', body: JSON.stringify(o) }),
     history: (id) => call(`/history/${encodeURIComponent(id)}`),
     async voice(uri) {
+      const url = `${baseUrl}/voice`;
       const form = new FormData();
       if (Platform.OS === 'web') {
         const blob = await (await fetch(uri)).blob();
+        log('web blob', { uri, size: blob.size, type: blob.type });
         form.append('audio', blob, 'voice.webm');
       } else {
-        // React Native's FormData takes a { uri, name, type } file descriptor.
-        form.append('audio', { uri, name: 'voice.m4a', type: 'audio/mp4' } as unknown as Blob);
+        // Expo's fetch only accepts Blob-like parts (not RN's { uri, name, type }).
+        // expo-file-system's File implements Blob and reads the recording from disk.
+        const file = new File(uri);
+        log('native file', { uri, exists: file.exists, size: file.size, name: file.name, type: file.type });
+        if (!file.exists || !file.size) throw new Error(`Recording file is missing or empty: ${uri}`);
+        form.append('audio', file as unknown as Blob);
       }
-      // No Content-Type header: fetch sets the multipart boundary itself.
-      const res = await fetch(`${baseUrl}/voice`, { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`/voice failed: ${res.status} ${await res.text()}`);
-      return (await res.json()) as Voice;
+      const t0 = Date.now();
+      log('POST', url);
+      let res: Response;
+      try {
+        // No Content-Type header: fetch sets the multipart boundary itself.
+        res = await fetch(url, { method: 'POST', body: form });
+      } catch (e) {
+        log('network error', url, e);
+        throw new Error(`Couldn't reach ${url}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const body = await res.text();
+      log('response', { status: res.status, ms: Date.now() - t0, body: body.slice(0, 300) });
+      if (!res.ok) throw new Error(`/voice failed: ${res.status} ${body}`);
+      return JSON.parse(body) as Voice;
     },
   };
 }
@@ -74,4 +94,5 @@ export const stubEngine: EngineClient = {
 // Set EXPO_PUBLIC_API_URL (e.g. http://192.168.1.20:8000) to use the real backend.
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 export const engine: EngineClient = apiUrl ? httpEngine(apiUrl) : stubEngine;
+log('engine mode:', apiUrl ? `backend ${apiUrl}` : 'stub (EXPO_PUBLIC_API_URL not set)');
 export const engineMode = apiUrl ? `backend (${apiUrl})` : 'stub';

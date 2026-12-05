@@ -7,7 +7,7 @@ import {
 } from 'expo-audio';
 import { Platform } from 'react-native';
 
-import { engine } from '@/api/engine';
+import { engine, log } from '@/api/engine';
 import type { AudioService, RecordingPurpose } from './types';
 
 /**
@@ -46,7 +46,8 @@ function toLevel(db: number | undefined): number {
  */
 export const realAudio: AudioService = {
   async start({ purpose, onLevel, onTranscript }) {
-    const { granted } = await requestRecordingPermissionsAsync();
+    const { granted, status } = await requestRecordingPermissionsAsync();
+    log('start', { purpose, platform: Platform.OS, permission: status });
     if (!granted) throw new Error('Microphone permission denied');
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
 
@@ -54,6 +55,7 @@ export const realAudio: AudioService = {
     await recorder.prepareToRecordAsync();
     recorder.record();
     const startedAt = Date.now();
+    log('recording', recorder.getStatus());
 
     const levelTimer = setInterval(() => {
       onLevel(toLevel(recorder.getStatus().metering));
@@ -78,15 +80,21 @@ export const realAudio: AudioService = {
         const uri = recorder.uri;
         recorder.release();
         const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        log('stopped', { purpose, uri, durationSec });
         if (!uri) throw new Error('No recording was saved');
-        if (NO_TRANSCRIPT.includes(purpose)) return { durationSec, transcript: '', audioUrl: uri };
+        if (NO_TRANSCRIPT.includes(purpose)) {
+          log('not uploading', purpose);
+          return { durationSec, transcript: '', audioUrl: uri };
+        }
 
         const { transcript } = await engine.voice(uri);
+        log('transcript', JSON.stringify(transcript));
         onTranscript(transcript);
         return { durationSec, transcript, audioUrl: uri };
       },
       discard() {
         // Burn / cancel: stop and drop it. Nothing is uploaded.
+        log('discarded', purpose);
         void finish().finally(() => recorder.release());
       },
     };
