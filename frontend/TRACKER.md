@@ -46,7 +46,7 @@ Shared UI in `src/components/unwind/`: `Icon`, `Text` (`T`), `ui` (Btn, Chip, Sw
 
 ## Teammates' original code (kept)
 
-- Real voice (merged from master): `components/voice-button.tsx` records with expo-audio and sends the clip to the backend's `/voice` (Gemini transcription). It lives on `/engine` for now; the prototype screens still use the mock `AudioService`.
+- Real voice: `services/audio.ts` is the live `AudioService`. It records with expo-audio (mic levels from metering) and, on stop, sends the clip to the backend's `/voice` (Gemini transcription). No live captions: the transcript arrives after stop (`useRecorder().transcribing` while waiting). Outlets and unsent letters are recorded but never uploaded. Needs `EXPO_PUBLIC_API_URL`; without it, transcription fails with an error instead of faking words.
 - Old home screen with the wearable and stress engine demo moved to `/engine`. Open it by long-pressing "Unwind prototype 1.0" at the bottom of Settings.
 - `src/app/plan.tsx`, `src/api/*`, `src/wearable/mock.ts`, `src/lib/stress.ts`, `src/state/store.ts`, `src/constants/theme.ts` are untouched (only a lint fix in `plan.tsx` and an eslint-disable in `engine.tsx`).
 

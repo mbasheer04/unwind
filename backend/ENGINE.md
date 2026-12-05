@@ -29,8 +29,8 @@ The flow, from the original design diagram:
 - **The engine lives in the backend, not in the app**: the LLM API key can't ship in a mobile app, and history needs a home.
 - **Routes stay thin.** `app/routes.py` only validates, calls the engine and stores. All logic goes in `app/engine/`.
 - **The mock wearable lives in the frontend.** The app sends snapshots to `/plan` the way a real wearable integration would. The demo "trigger a spike" control is local to the phone.
-- **AI provider: Google Gemini**, for voice and (by team decision) for the engine. One key: `GEMINI_API_KEY` in `backend/.env`.
-- **Call Gemini over REST with httpx**, as `app/voice.py` does. The `google-genai` SDK fails to import on the team's Python 3.9 / Windows setup (cryptography DLL error). Upgrading to Python 3.11+ would likely fix it if you'd rather use the SDK.
+- **AI providers**: Gemini for voice transcription (`GEMINI_API_KEY`), OpenAI for the engine's LLM (`OPENAI_API_KEY`, optional `OPENAI_MODEL`). Both live in `backend/.env`.
+- **Voice calls Gemini over REST with httpx** (`app/voice.py`). The `google-genai` SDK fails to import on the team's Python 3.9 / Windows setup (cryptography DLL error). Upgrading to Python 3.11+ would likely fix it if you'd rather use the SDK.
 - **The frontend has a stub engine** (`frontend/src/api/engine.ts`) and only calls the backend when `EXPO_PUBLIC_API_URL` is set, so frontend and engine work don't block each other.
 
 ## What exists now
@@ -77,7 +77,7 @@ All endpoints were tested over HTTP and work, including the learning override.
 - **Keep `decide(req, scores) -> Plan` and `learn(outcome) -> None` stable.** Change anything behind them freely.
 - **If you change a shape in `models.py`, tell the frontend dev.** `frontend/src/api/types.ts` is a hand-written mirror and must be updated to match. Prefer adding optional fields over renaming or removing existing ones.
 - **Python is 3.9 on the dev machine.** Use `Optional[...]` / `List[...]`, not `X | None` or `list[...]` in Pydantic models.
-- **The LLM API key comes from an env var**: `GEMINI_API_KEY` in `backend/.env` (gitignored, loaded by `main.py`). Never commit it.
+- **API keys come from env vars** in `backend/.env` (gitignored): `OPENAI_API_KEY` for the engine, `GEMINI_API_KEY` for voice. Never commit them.
 - **The LLM must not be able to break the response.** Validate its output into `Plan` and fall back to `rules.py` if the call fails or returns something invalid; a stressed person staring at a spinner is the worst outcome. Keep latency low.
 - Keep it hackathon-sized: a JSON file store is fine and real ML isn't needed.
 

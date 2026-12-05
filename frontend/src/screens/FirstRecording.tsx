@@ -45,7 +45,7 @@ export function FirstRecording() {
     setBusy(false);
   };
 
-  const status = rec.starting ? 'Getting ready…' : rec.recording ? `Listening, ${fmtClock(rec.seconds)}` : note ? 'Got it. Tap to add more' : 'Tap to talk';
+  const status = rec.starting ? 'Getting ready…' : rec.transcribing ? 'Writing that down…' : rec.recording ? `Listening, ${fmtClock(rec.seconds)}` : note ? 'Got it. Tap to add more' : 'Tap to talk';
   const shown = rec.recording ? rec.transcript : note;
 
   return (

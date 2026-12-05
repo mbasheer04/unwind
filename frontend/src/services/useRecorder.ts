@@ -5,6 +5,8 @@ import type { RecordingPurpose, RecordingResult, RecordingSession } from './type
 export interface RecorderState {
   recording: boolean;
   starting: boolean;
+  /** Stopped; waiting for the transcript to come back from the backend. */
+  transcribing: boolean;
   seconds: number;
   level: number;
   transcript: string;
@@ -20,6 +22,7 @@ export const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).p
 export function useRecorder(purpose: RecordingPurpose): RecorderState {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0);
   const [transcript, setTranscript] = useState('');
@@ -84,12 +87,18 @@ export function useRecorder(purpose: RecordingPurpose): RecorderState {
     if (!s) return null;
     session.current = null;
     clearTimer();
-    const result = await s.stop();
-    if (alive.current) {
-      setRecording(false);
-      setLevel(0);
+    setRecording(false);
+    setLevel(0);
+    setTranscribing(true);
+    try {
+      return await s.stop();
+    } catch (e) {
+      console.warn('[useRecorder] transcription failed:', e);
+      if (alive.current) setError('I couldn’t make out the words that time. Try again?');
+      return null;
+    } finally {
+      if (alive.current) setTranscribing(false);
     }
-    return result;
   }, []);
 
   const discard = useCallback(() => {
@@ -102,5 +111,5 @@ export function useRecorder(purpose: RecordingPurpose): RecorderState {
     setSeconds(0);
   }, []);
 
-  return { recording, starting, seconds, level, transcript, error, start, stop, discard };
+  return { recording, starting, transcribing, seconds, level, transcript, error, start, stop, discard };
 }

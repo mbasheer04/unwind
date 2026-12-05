@@ -30,7 +30,8 @@ export function QuickVent() {
 
   const finish = async () => {
     const r = await rec.stop();
-    if (r) patch({ lastVent: r.transcript, debriefSecond: fromDebrief ? r.transcript : '' });
+    if (!r) return; // transcription failed: stay here, the error + "Try again" show
+    patch({ lastVent: r.transcript, debriefSecond: fromDebrief ? r.transcript : '' });
     setDone(true);
   };
 
@@ -62,10 +63,10 @@ export function QuickVent() {
       {!done ? (
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text accessibilityRole="header" style={{ marginTop: 56, fontFamily: F.serifRegular, fontSize: 28, lineHeight: 34, color: C.white }}>
-            {rec.error ? 'I can’t hear you yet.' : 'I’m listening.'}
+            {rec.error ? 'I can’t hear you yet.' : rec.transcribing ? 'Writing that down…' : 'I’m listening.'}
           </Text>
           <Text style={{ marginTop: 6, fontFamily: F.sansMd, fontSize: 14, lineHeight: 20, color: C.lilac2, textAlign: 'center' }}>
-            {rec.error ?? `Say whatever’s there. ${fmtClock(rec.seconds)}`}
+            {rec.error ?? (rec.transcribing ? 'One moment.' : `Say whatever’s there. ${fmtClock(rec.seconds)}`)}
           </Text>
           {rec.error ? (
             <View style={{ width: '100%', marginTop: 40 }}>
