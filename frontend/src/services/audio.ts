@@ -10,12 +10,8 @@ import { Platform } from 'react-native';
 import { engine, log } from '@/api/engine';
 import type { AudioService, RecordingPurpose } from './types';
 
-/**
- * Record but never upload:
- * - outlet: screaming / singing, the words don't matter
- * - unsent: the screen promises "Nothing leaves this screen unless you choose it"
- */
-const NO_TRANSCRIPT: RecordingPurpose[] = ['outlet', 'unsent'];
+/** Record but never upload: screaming / singing, the words don't matter. */
+const NO_TRANSCRIPT: RecordingPurpose[] = ['outlet'];
 
 const OPTIONS: ExpoRecordingOptions = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 

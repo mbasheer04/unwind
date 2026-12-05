@@ -1,5 +1,10 @@
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+
+import type { Plan } from '@/api/types';
+import { planFromVoice } from '@/lib/plan';
 
 import { Burn, FadeUp } from '@/components/unwind/anim';
 import { Icon, Wave, type IconName } from '@/components/unwind/Icon';
@@ -14,7 +19,30 @@ import { useStore, useToast } from '@/state/unwind';
 
 type Tab = 'talk' | 'let';
 
-const SAVED_BARS = [8, 14, 22, 30, 18, 26, 34, 28, 16, 10, 20, 32, 34, 24, 14, 22, 30, 18, 12, 26, 32, 20, 14, 8, 16, 24, 12, 8, 6, 4];
+const BAR_COUNT = 30;
+
+/** Squash the mic levels captured while recording (0..1, ~4/s) into BAR_COUNT bar heights. */
+function toBars(levels: number[]): number[] {
+  if (levels.length === 0) return Array(BAR_COUNT).fill(4);
+  return Array.from({ length: BAR_COUNT }, (_, i) => {
+    const from = Math.floor((i * levels.length) / BAR_COUNT);
+    const to = Math.max(from + 1, Math.floor(((i + 1) * levels.length) / BAR_COUNT));
+    const slice = levels.slice(from, to);
+    const peak = slice.length ? Math.max(...slice) : 0;
+    return Math.round(4 + peak * 30);
+  });
+}
+
+/** Delete the local recording (burn / record again). Web blob URLs just get dropped. */
+function deleteRecording(uri: string | null) {
+  if (!uri || Platform.OS === 'web') return;
+  try {
+    const f = new File(uri);
+    if (f.exists) f.delete();
+  } catch (e) {
+    console.warn('[Unsent] could not delete recording:', e);
+  }
+}
 
 const OUTLETS: { id: string; t: string; d: string; icon: IconName }[] = [
   { id: 'scream', t: 'Scream jar', d: 'Shout into it. Watch it fill, then empty.', icon: 'jar' },
@@ -32,48 +60,73 @@ export function Unsent() {
   const [tab, setTab] = useState<Tab>('talk');
   const [phase, setPhase] = useState<'idle' | 'recording' | 'recorded'>('idle');
   const [duration, setDuration] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [pos, setPos] = useState(0);
+  const [audioUri, setAudioUri] = useState<string | null>(null);
+  const [bars, setBars] = useState<number[]>(() => toBars([]));
+  const [heard, setHeard] = useState('');
+  const [reply, setReply] = useState<Plan | null>(null);
+  const [thinking, setThinking] = useState(false);
   const [burning, setBurning] = useState(false);
   const [pingOpen, setPingOpen] = useState(false);
   const [who, setWho] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const levels = useRef<number[]>([]);
+
+  // Real playback of the recording.
+  const player = useAudioPlayer(audioUri);
+  const status = useAudioPlayerStatus(player);
+  const playing = status.playing;
 
   useEffect(() => () => timers.current.forEach((id) => clearTimeout(id)), []);
 
-  // Mock playback of the saved note.
+  // Capture the live mic level while recording, for the saved waveform.
   useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => {
-      setPos((p) => {
-        if (p + 1 >= duration) {
-          setPlaying(false);
-          return 0;
-        }
-        return p + 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [playing, duration]);
+    if (rec.recording) levels.current.push(rec.level);
+  }, [rec.recording, rec.level]);
+
+  const togglePlay = () => {
+    if (playing) {
+      player.pause();
+      return;
+    }
+    if (status.duration > 0 && status.currentTime >= status.duration - 0.1) void player.seekTo(0);
+    player.play();
+  };
 
   const startRec = async () => {
+    levels.current = [];
     await rec.start();
     setPhase('recording');
   };
   const stopRec = async () => {
     const r = await rec.stop();
-    if (r) {
-      setDuration(Math.max(2, r.durationSec));
-      patch({ lastVent: r.transcript });
-      setPhase('recorded');
-    } else {
-      setPhase('idle');
+    if (!r) {
+      setPhase('idle'); // nothing heard / failed: the message shows on the idle card
+      return;
+    }
+    setDuration(Math.max(1, r.durationSec));
+    setAudioUri(r.audioUrl ?? null);
+    setBars(toBars(levels.current));
+    setHeard(r.transcript);
+    setReply(null);
+    patch({ lastVent: r.transcript });
+    setPhase('recorded');
+    setThinking(true);
+    try {
+      setReply(await planFromVoice(r.transcript));
+    } catch (e) {
+      // Engine unreachable: show their words back, never an invented reflection.
+      console.warn('[Unsent] /plan failed:', e);
+    } finally {
+      setThinking(false);
     }
   };
   const again = () => {
     rec.discard();
-    setPlaying(false);
-    setPos(0);
+    player.pause();
+    deleteRecording(audioUri);
+    setAudioUri(null);
+    setHeard('');
+    setReply(null);
     setPhase('idle');
   };
 
@@ -81,6 +134,9 @@ export function Unsent() {
     if (burning) return;
     setBurning(true);
     rec.discard();
+    player.pause();
+    deleteRecording(audioUri);
+    patch({ lastVent: '' });
     timers.current.push(
       setTimeout(() => {
         toast('Gone for good. Nothing was saved.');
@@ -128,7 +184,7 @@ export function Unsent() {
                 <Wave size={48} />
               </Pressable>
               <T v="body" style={{ marginTop: 12, fontFamily: F.sansSb }}>Tap and say it to them</T>
-              <T v="note" style={{ marginTop: 4 }}>Nothing leaves this screen unless you choose it.</T>
+              <T v="note" style={{ marginTop: 4 }}>It never goes to them. I listen so I can reflect it back.</T>
               {rec.error ? <ErrorText>{rec.error}</ErrorText> : null}
             </Card>
           )}
@@ -152,20 +208,26 @@ export function Unsent() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={playing ? 'Pause' : 'Play your voice note'}
-                      onPress={() => setPlaying((p) => !p)}
+                      onPress={togglePlay}
+                      disabled={!audioUri}
                       style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name={playing ? 'pause' : 'play'} size={16} color={C.ink} />
                     </Pressable>
-                    <T v="label" style={{ minWidth: 34 }}>{fmtClock(playing ? pos : duration)}</T>
-                    <Bars heights={SAVED_BARS} color={playing ? C.primary : C.lilac3} />
+                    <T v="label" style={{ minWidth: 34 }}>{fmtClock(playing ? Math.floor(status.currentTime) : Math.round(status.duration || duration))}</T>
+                    <Bars heights={bars} color={playing ? C.primary : C.lilac3} />
                   </Row>
                   <T v="note" style={{ marginTop: 8 }}>Voice note to them, unsent</T>
                 </Card>
                 <Panel style={{ marginTop: 14, borderRadius: 18 }}>
                   <T v="label" color={C.primaryDeep}>What I heard</T>
-                  <Text style={{ marginTop: 6, fontFamily: F.serifRegular, fontSize: 18, lineHeight: 25, color: C.ink }}>
-                    You said “I should have” 5 times. None of this was yours alone to fix.
+                  <Text style={{ marginTop: 6, fontFamily: F.serifItalic, fontSize: 15, lineHeight: 22, color: C.primaryInk }} numberOfLines={4}>
+                    “{heard}”
                   </Text>
+                  {thinking ? (
+                    <T v="note" style={{ marginTop: 10 }}>Thinking about what you said…</T>
+                  ) : reply ? (
+                    <Text style={{ marginTop: 10, fontFamily: F.serifRegular, fontSize: 18, lineHeight: 25, color: C.ink }}>{reply.message}</Text>
+                  ) : null}
                 </Panel>
                 <T v="label" style={{ marginTop: 18 }}>What do you want to do with it?</T>
                 <View style={{ gap: 8, marginTop: 10 }}>
@@ -208,7 +270,7 @@ export function Unsent() {
       )}
 
       <Spacer />
-      <T v="note" style={{ paddingTop: 16 }}>Nothing here is sent to anyone unless you choose it.</T>
+      <T v="note" style={{ paddingTop: 16 }}>Never sent to them, or anyone you know, unless you choose it.</T>
 
       <Sheet open={pingOpen} onClose={() => setPingOpen(false)} title="Ping a friend">
         <T v="md" style={{ fontSize: 22, lineHeight: 26 }}>Ping a friend</T>
